@@ -58,6 +58,11 @@ if (is_android) {
         build_with_chromium && enable_src_internal && target_os == "android" &&
         !is_cronet_build
 
+    # Experimental loader ABI for a dedicated ARMv7 ContentShell output
+    # directory. C++ dependencies share the default toolchain. The APK SDK floor
+    # is unchanged.
+    prai_armv7_loader = false
+
     # The default to use for android:minSdkVersion for targets that do
     # not explicitly set it.
     default_min_sdk_version = 29
@@ -249,8 +254,16 @@ if (is_android) {
   # The minor component is zero to match Chrome's MAJOR.0.BUILD.PATCH scheme.
   android_default_version_name = "9999.0.9999.9999"
 
+  prai_armv7_loader_enabled =
+      prai_armv7_loader && current_toolchain == default_toolchain
+
   declare_args() {
     android_ndk_api_level = default_min_sdk_version
+
+    if (prai_armv7_loader_enabled) {
+      # Use the supported NDK floor, including for the ThinLTO backend.
+      android_ndk_api_level = 23
+    }
 
     if (current_cpu == "riscv64" && default_min_sdk_version < 37) {
       # The Android NDK sysroot only provides RISC-V 64 libraries for API 37+.
@@ -365,6 +378,13 @@ if (is_android) {
   assert(
       android_ndk_api_level >= min_supported_sdk_version,
       "android_ndk_api_level ($android_ndk_api_level) must be >= min_supported_sdk_version ($min_supported_sdk_version)")
+
+  if (prai_armv7_loader_enabled) {
+    assert(target_cpu == "arm" && current_cpu == "arm" && !is_component_build,
+           "prai_armv7_loader requires a non-component ARM32 build")
+    assert(android_ndk_api_level == 23,
+           "prai_armv7_loader requires android_ndk_api_level=23")
+  }
 
   # We need a second declare_args block to make sure we are using the overridden
   # value of the arguments set above.

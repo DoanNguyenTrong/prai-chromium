@@ -40,3 +40,34 @@ the whole app or verify Binder behavior on a device.
 See the [Android build instructions](../../docs/android_build_instructions.md)
 for the supported Linux build environment. The SDK floor and seccomp
 requirements have not been relaxed.
+
+## Legacy ELF loader profile
+
+Use a separate GN output directory. The profile is off by default.
+
+```gn
+target_os = "android"
+target_cpu = "arm"
+arm_version = 7
+is_component_build = false
+use_mold = false
+prai_armv7_loader = true
+```
+
+The profile selects the supported NDK API 23 floor for the default toolchain
+and uses emulated thread-local storage across C/C++ compilation units.
+ContentShell's main shared library requests both SysV and GNU symbol tables
+and ordinary ARM relocations. Existing no-execute stack, RELRO and immediate
+binding settings remain in effect. Check every packaged shared library
+separately, including any linked test support library.
+
+```sh
+python3 tools/prai_armv7/check_loader.py
+```
+
+The check needs an Android NDK. It reads the flags from the GN files and
+cross-links a small C++ thread-local fixture with and without ThinLTO.
+It also builds an API 29 control. This covers ELF format only. An API 23
+library can still import symbols missing on API 16. For example, the NDK
+r27 startup object references `__register_atfork`. A complete Android 4.1
+build needs compatible dependencies and Dalvik bindings as well.

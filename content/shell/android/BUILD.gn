@@ -31,6 +31,15 @@ template("content_shell_library") {
     sources = [ "shell_library_loader.cc" ]
     configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
     configs += [ "//build/config/android:hide_all_but_jni" ]
+    if (is_android && prai_armv7_loader_enabled &&
+        target_name == "libcontent_shell_content_view") {
+      # The Jelly Bean linker needs DT_HASH and ordinary ARM REL relocations.
+      # Keep GNU hash and the standard Chromium linker hardening configs.
+      ldflags = [
+        "-Wl,--hash-style=both",
+        "-Wl,--pack-dyn-relocs=none",
+      ]
+    }
     forward_variables_from(invoker, [ "java_targets" ])
   }
 }

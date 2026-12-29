@@ -86,6 +86,16 @@ config("compiler") {
   # Assign any flags set for the C compiler to asmflags so that they are sent
   # to the assembler.
   asmflags = cflags
+
+  if (prai_armv7_loader_enabled) {
+    assert(arm_version == 7 && arm_arch == "armv7-a",
+           "prai_armv7_loader requires ARMv7-A")
+    assert(is_clang && use_lld && linker_path == "",
+           "prai_armv7_loader requires Clang and LLD (use_mold=false)")
+
+    # Use one thread_local ABI for all C/C++ objects linked into the shell.
+    cflags += [ "-femulated-tls" ]
+  }
 }
 
 # This is included by reference in the //build/config/compiler:runtime_library
