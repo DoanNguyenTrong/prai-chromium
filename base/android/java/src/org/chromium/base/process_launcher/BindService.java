@@ -67,7 +67,15 @@ public final class BindService {
         if (sBinderCallCounter != null) {
             sBinderCallCounter.mBindServiceCount++;
         }
+        // Do not load the modern service binding path on Dalvik. A dynamic instance
+        // cannot safely be turned into a shared binding to one fixed service.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && instanceName != null) {
+            throw new SecurityException("Named child bindings require Android Q");
+        }
         try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                return bindServiceByCall(context, intent, connection, flags);
+            }
             return doBindServiceInternal(
                     context, intent, connection, flags, handler, executor, instanceName);
         } catch (RuntimeException e) {
@@ -79,6 +87,7 @@ public final class BindService {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     private static boolean doBindServiceInternal(
             Context context,
             Intent intent,
@@ -89,10 +98,6 @@ public final class BindService {
             @Nullable String instanceName) {
         if (instanceName != null) {
             return context.bindIsolatedService(intent, flags, instanceName, executor, connection);
-        }
-
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.N) {
-            return bindServiceByCall(context, intent, connection, flags);
         }
 
         try {

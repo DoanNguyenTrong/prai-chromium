@@ -4,6 +4,7 @@
 
 import("//build/config/android/config.gni")
 import("//build/config/android/rules.gni")
+import("//content/public/android/sandboxed_services.gni")
 import("//content/public/common/features.gni")
 import("//device/vr/buildflags/buildflags.gni")
 import("//third_party/jni_zero/jni_zero.gni")
@@ -54,7 +55,7 @@ action_with_pydeps("generate_sandboxed_service_srcjar") {
   _rebased_srcjar_path = rebase_path(_srcjar_path, root_build_dir)
 
   args = [
-    "2",
+    "$content_sandboxed_service_count",
     _rebased_srcjar_path,
   ]
   outputs = [ _srcjar_path ]

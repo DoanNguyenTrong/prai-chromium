@@ -1,0 +1,135 @@
+// Compiled by check.py with the patched launcher branch and service methods.
+class SlotTest {
+    static final String NUM_SANDBOXED_SERVICES_KEY =
+            "org.chromium.content.browser.NUM_SANDBOXED_SERVICES";
+    static class Build {
+        static class VERSION { static int SDK_INT; }
+        static class VERSION_CODES { static final int JELLY_BEAN = 16, Q = 29; }
+    }
+    static class ComponentName {
+        final String name;
+        ComponentName(String pkg, String name) { this.name = name; }
+    }
+    static class ServiceInfo {
+        static final int FLAG_ISOLATED_PROCESS = 2;
+        boolean exported;
+        int flags = FLAG_ISOLATED_PROCESS;
+    }
+    static class PackageManager {
+        static class NameNotFoundException extends Exception {}
+        ServiceInfo[] services = {new ServiceInfo(), new ServiceInfo()};
+        ServiceInfo getServiceInfo(ComponentName slot, int flags) throws NameNotFoundException {
+            for (int i = 0; i < services.length; i++) {
+                if (slot.name.equals("Service" + i) && services[i] != null) return services[i];
+            }
+            throw new NameNotFoundException();
+        }
+    }
+    static class Context {
+        PackageManager pm = new PackageManager();
+        PackageManager getPackageManager() { return pm; }
+        String getPackageName() { return "local"; }
+        boolean bindService(Intent intent, ServiceConnection callback, int flags) {
+            return flags == 1;
+        }
+    }
+    static class LauncherThread { static Object getHandler() { return null; } }
+    static class ChildProcessCreationParamsImpl {
+        static String getSandboxedServicesName() { return "Service"; }
+    }
+    static class ChildConnectionAllocator {
+        static int count = SLOT_COUNT;
+        int getMaxNumberOfAllocations() { return count; }
+        static ChildConnectionAllocator create(Context ctx, Object handler, Runnable freeSlot,
+                String pkg, String base, String key, boolean external, boolean fallback, boolean sandbox) {
+            assert key.equals(NUM_SANDBOXED_SERVICES_KEY) && !external && !fallback && sandbox;
+            assert freeSlot != null;
+            return new ChildConnectionAllocator();
+        }
+    }
+    static class Process {
+        static int uid;
+        static int myUid() { return uid; }
+    }
+    static class ParentService {
+        int uid = 10001;
+        boolean created;
+        ParentService getApplicationInfo() { return this; }
+        public void onCreate() { created = true; }
+    }
+    static class Service extends ParentService {
+        // ON_CREATE
+    }
+    // ALLOCATOR
+
+    static class Intent {}
+    static class ServiceConnection {}
+    static class Handler {}
+    static class Executor {}
+    @interface Nullable {}
+    static class BindingRequestQueue { void flush() { throw new AssertionError(); } }
+    static class ScopedServiceBindingBatch {
+        static boolean shouldBatchUpdate() { return false; }
+        static BindingRequestQueue getBindingRequestQueue() { throw new AssertionError(); }
+    }
+    static class BinderCallCounter { int mBindServiceCount; }
+    static BinderCallCounter sBinderCallCounter;
+    static final String TAG = "Test";
+    static class Log { static void e(Object... args) { throw new AssertionError(); } }
+    static boolean doBindServiceInternal(Object... args) {
+        assert Build.VERSION.SDK_INT >= 29;
+        return false;
+    }
+    // BIND
+
+    static ChildConnectionAllocator launch(Context context, String packageName, boolean bindAsExternalService) {
+        Runnable freeSlotRunnable = () -> {};
+        ChildConnectionAllocator connectionAllocator = null;
+        // BRANCH
+        return connectionAllocator;
+    }
+    static void denied(Runnable action) {
+        try {
+            action.run();
+            throw new AssertionError("Expected a rejected sandbox launch");
+        } catch (SecurityException expected) {}
+    }
+    public static void main(String[] args) {
+        Context c = new Context();
+        Runnable local = () -> launch(c, "local", false);
+        Build.VERSION.SDK_INT = 15;
+        denied(local);
+        denied(new Service()::onCreate);
+        for (int api : new int[]{16, 19, 24, 28}) {
+            Build.VERSION.SDK_INT = api;
+            assert launch(c, "local", false) != null;
+            assert doBindService(c, null, null, 1, null, null, null, false);
+            denied(() -> doBindService(c, null, null, 1, null, null, "named", false));
+            denied(() -> launch(c, "local", true));
+            denied(() -> launch(c, "foreign", false));
+            for (int i = 0; i < SLOT_COUNT; i++) {
+                c.pm.services[i].exported = true;
+                denied(local);
+                c.pm.services[i].exported = false;
+                c.pm.services[i].flags = 0;
+                denied(local);
+                c.pm.services[i] = null;
+                denied(local);
+                c.pm.services[i] = new ServiceInfo();
+            }
+            ChildConnectionAllocator.count = 0;
+            denied(local);
+            ChildConnectionAllocator.count = SLOT_COUNT;
+            Service service = new Service();
+            Process.uid = service.uid;
+            denied(service::onCreate);
+            assert !service.created;
+            Process.uid = 99001;
+            service.onCreate();
+            assert service.created;
+        }
+        Build.VERSION.SDK_INT = 29;
+        assert !doBindService(c, null, null, 1, null, null, "named", false);
+        assert launch(c, "local", false) == null; // The pre-Q branch must be skipped.
+    }
+}

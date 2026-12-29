@@ -55,7 +55,10 @@ found in the LICENSE file.
 
         <!-- NOTE: If you change the values of "android:process" for any of the below services,
              you also need to update kHelperProcessExecutableName in chrome_constants.cc. -->
-        {% for i in range(2) %}
+        {% set sandboxed_service_count = sandboxed_service_count|default(2)|int %}
+        <meta-data android:name="org.chromium.content.browser.NUM_SANDBOXED_SERVICES"
+                   android:value="{{ sandboxed_service_count }}"/>
+        {% for i in range(sandboxed_service_count) %}
         <service android:name="org.chromium.content.app.SandboxedProcessService{{ i }}"
                  android:process=":sandboxed_process{{ i }}"
                  {% if (i == 0) %}

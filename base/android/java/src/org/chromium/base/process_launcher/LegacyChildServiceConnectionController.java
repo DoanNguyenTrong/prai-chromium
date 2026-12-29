@@ -6,6 +6,7 @@ package org.chromium.base.process_launcher;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 import org.chromium.base.BaseFeatureList;
 import org.chromium.base.ChildBindingState;
@@ -88,7 +89,10 @@ import javax.annotation.concurrent.GuardedBy;
                 mConnectionFactory.createConnection(
                         mBindIntent, mDefaultBindFlags, mConnectionDelegate, mInstanceName);
 
-        int flags = mDefaultBindFlags | Context.BIND_NOT_PERCEPTIBLE;
+        int flags = mDefaultBindFlags;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            flags |= Context.BIND_NOT_PERCEPTIBLE;
+        }
         if (BaseFeatureList.sBackgroundNotPerceptibleBinding.isEnabled()) {
             flags |= Context.BIND_NOT_FOREGROUND;
         }

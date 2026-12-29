@@ -1,0 +1,7 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Numbered Java services for both the srcjar and ContentShell manifests.
+# Q+ uses slot 0 for app zygote and slot 1 for non-zygote bindings.
+content_sandboxed_service_count = 2

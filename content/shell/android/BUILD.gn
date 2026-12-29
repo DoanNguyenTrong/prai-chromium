@@ -4,6 +4,7 @@
 
 import("//build/config/android/config.gni")
 import("//build/config/android/rules.gni")
+import("//content/public/android/sandboxed_services.gni")
 import("//third_party/icu/config.gni")
 import("//third_party/jni_zero/jni_zero.gni")
 
@@ -114,6 +115,7 @@ jinja_template("content_shell_manifest") {
   variables = [
     "manifest_package=org.chromium.content_shell_apk",
     "library_name=content_shell_content_view",
+    "sandboxed_service_count=$content_sandboxed_service_count",
   ]
 }
 
@@ -125,6 +127,7 @@ jinja_template("content_shell_test_manifest") {
   variables = [
     "manifest_package=org.chromium.content_shell_apk.tests",
     "library_name=content_native_test",
+    "sandboxed_service_count=$content_sandboxed_service_count",
   ]
 }
 

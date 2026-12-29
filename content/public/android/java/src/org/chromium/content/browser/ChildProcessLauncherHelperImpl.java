@@ -6,7 +6,11 @@ package org.chromium.content.browser;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -88,6 +92,8 @@ public final class ChildProcessLauncherHelperImpl {
     }
 
     // Manifest values used to specify the service names.
+    private static final String NUM_SANDBOXED_SERVICES_KEY =
+            "org.chromium.content.browser.NUM_SANDBOXED_SERVICES";
     private static final String NUM_PRIVILEGED_SERVICES_KEY =
             "org.chromium.content.browser.NUM_PRIVILEGED_SERVICES";
 
@@ -486,7 +492,8 @@ public final class ChildProcessLauncherHelperImpl {
 
         if (serviceType == ServiceType.SANDBOXED && !sCheckedServiceGroupImportance) {
             sCheckedServiceGroupImportance = true;
-            if (sSandboxedChildConnectionRanking != null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    && sSandboxedChildConnectionRanking != null
                     && ChildProcessLauncherHelperImplJni.get().serviceGroupImportanceEnabled()) {
                 sSandboxedChildConnectionRanking.enableServiceGroupImportance();
             }
@@ -612,6 +619,44 @@ public final class ChildProcessLauncherHelperImpl {
         sIgnoreMainFrameVisibilityForImportance = true;
     }
 
+    // Before Q each isolated service must have its own manifest entry. Refuse an
+    // unsupported configuration before binding or sharing any file descriptors.
+    private static ChildConnectionAllocator createFixedSandboxedAllocator(
+            Context context, String packageName, boolean bindAsExternalService, Runnable freeSlot) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN
+                || bindAsExternalService
+                || !context.getPackageName().equals(packageName)) {
+            throw new SecurityException("Fixed sandbox slots require local isolated services");
+        }
+        String serviceName = ChildProcessCreationParamsImpl.getSandboxedServicesName();
+        ChildConnectionAllocator allocator =
+                ChildConnectionAllocator.create(
+                        context,
+                        LauncherThread.getHandler(),
+                        freeSlot,
+                        packageName,
+                        serviceName,
+                        NUM_SANDBOXED_SERVICES_KEY,
+                        /* bindAsExternalService= */ false,
+                        /* fallbackToNextSlot= */ false,
+                        /* isSandboxedForHistograms= */ true);
+        int count = allocator.getMaxNumberOfAllocations();
+        if (count <= 0) throw new SecurityException("No isolated service slots");
+        PackageManager pm = context.getPackageManager();
+        for (int i = 0; i < count; i++) {
+            ComponentName slot = new ComponentName(packageName, serviceName + i);
+            try {
+                ServiceInfo info = pm.getServiceInfo(slot, 0);
+                if (info.exported || (info.flags & ServiceInfo.FLAG_ISOLATED_PROCESS) == 0) {
+                    throw new SecurityException("Unsafe sandbox service: " + slot);
+                }
+            } catch (PackageManager.NameNotFoundException e) {
+                throw new SecurityException("Missing sandbox service: " + slot, e);
+            }
+        }
+        return allocator;
+    }
+
     @VisibleForTesting
     static ChildConnectionAllocator getConnectionAllocator(
             Context context, @ServiceType int serviceType) {
@@ -704,6 +749,13 @@ public final class ChildProcessLauncherHelperImpl {
                                         bindAsExternalService,
                                         /* fallbackToNextSlot= */ false,
                                         /* isSandboxedForHistograms= */ true);
+                    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        connectionAllocator =
+                                createFixedSandboxedAllocator(
+                                        context,
+                                        packageName,
+                                        bindAsExternalService,
+                                        freeSlotRunnable);
                     } else {
                         final int maxIsolatedServices;
                         if (SysUtils.hasLargeProcessCountSupport()
