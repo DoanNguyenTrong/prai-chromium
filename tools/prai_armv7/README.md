@@ -71,3 +71,11 @@ It also builds an API 29 control. This covers ELF format only. An API 23
 library can still import symbols missing on API 16. For example, the NDK
 r27 startup object references `__register_atfork`. A complete Android 4.1
 build needs compatible dependencies and Dalvik bindings as well.
+
+## Device evidence
+
+The [standalone offline load test](offline/README.md) runs a pinned
+Chromium 138 library under Dalvik with no Internet permission. It passed
+on an ARMv7 HTC Sensation running Android 4.1.2. This provides a working
+reference for the earlier loader ABI and two isolated Android services.
+A hardware run of this branch's full Chromium 162 engine remains pending.
